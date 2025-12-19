@@ -1,0 +1,99 @@
+# FRP 客户端配置模板
+# 
+# 占位符说明:
+#   868703052435328 - 设备唯一标识符，将被替换为实际的设备ID
+#   d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a - 设备ID的SHA1哈希值，用于安全认证
+#
+# 此文件是模板，实际使用时会生成 frpc_868703052435328.toml 文件
+
+# ============================================
+# 服务器配置
+# ============================================
+serverAddr = "link-rcu.harix.iamidata.com"
+serverPort = 32253
+auth.token = "jinanda@21pt1lXGy4pIPcQ31u51moRao9Si9xIX"
+transport.tls.trustedCaFile = "E:/code/cloudia540_390/MaintainTool/certs/ca.txt"
+
+# ============================================
+# 日志服务代理配置
+# ============================================
+
+# STCP 备用代理（用于网络受限环境）
+[[visitors]]
+name = "viewer-stcp-visitor"
+type = "stcp"
+serverName = "log_proxy_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = -1
+transport.useCompression = true
+
+# XTCP P2P 主代理（优先使用，性能更好）
+[[visitors]]
+name = "viewer-xtcp-visitor2"
+type = "xtcp"
+serverName = "log_p2p_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = 8605
+transport.useEncryption = true
+transport.useCompression = true
+fallbackTo = "viewer-stcp-visitor"
+fallbackTimeoutMs = 5000
+keepTunnelOpen = true
+
+# ============================================
+# ADB 调试服务代理配置
+# ============================================
+
+# STCP 备用代理
+[[visitors]]
+name = "viewer-stcp-visitor3"
+type = "stcp"
+serverName = "adb_proxy_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = -1
+transport.useCompression = true
+
+# XTCP P2P 主代理
+[[visitors]]
+name = "viewer-xtcp-visitor4"
+type = "xtcp"
+serverName = "adb_p2p_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = 8606
+transport.useEncryption = true
+transport.useCompression = true
+fallbackTo = "viewer-stcp-visitor3"
+fallbackTimeoutMs = 5000
+keepTunnelOpen = true
+
+# ============================================
+# VNC 远程桌面代理配置
+# ============================================
+
+# STCP 备用代理
+[[visitors]]
+name = "viewer-stcp-visitor5"
+type = "stcp"
+serverName = "vnc_proxy_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = -1
+transport.useCompression = true
+
+# XTCP P2P 主代理
+[[visitors]]
+name = "viewer-xtcp-visitor6"
+type = "xtcp"
+serverName = "vnc_p2p_868703052435328"
+secretKey = "d5c00ffd2fd8cb74978007841cb6d8aa1cdb134a"
+bindAddr = "127.0.0.1"
+bindPort = 8607
+transport.useEncryption = true
+transport.useCompression = true
+fallbackTo = "viewer-stcp-visitor5"
+fallbackTimeoutMs = 5000
+keepTunnelOpen = true

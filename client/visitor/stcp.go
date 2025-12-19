@@ -52,6 +52,8 @@ func (sv *STCPVisitor) Run() (err error) {
 }
 
 func (sv *STCPVisitor) Close() {
+	// TODO: Add tunnel callback support for STCP
+	// NotifyTunnelDisconnected(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, ReasonUserClose)
 	sv.BaseVisitor.Close()
 }
 
@@ -86,6 +88,8 @@ func (sv *STCPVisitor) handleConn(userConn net.Conn) {
 	xl.Debugf("get a new stcp user connection")
 	visitorConn, err := sv.helper.ConnectServer()
 	if err != nil {
+		// TODO: Add tunnel callback support for STCP
+		// NotifyTunnelFailed(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, PhaseSTCPConnect, err.Error())
 		return
 	}
 	defer visitorConn.Close()
@@ -102,6 +106,8 @@ func (sv *STCPVisitor) handleConn(userConn net.Conn) {
 	err = msg.WriteMsg(visitorConn, newVisitorConnMsg)
 	if err != nil {
 		xl.Warnf("send newVisitorConnMsg to server error: %v", err)
+		// TODO: Add tunnel callback support for STCP
+		// NotifyTunnelFailed(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, PhaseSTCPAuth, err.Error())
 		return
 	}
 
@@ -110,14 +116,21 @@ func (sv *STCPVisitor) handleConn(userConn net.Conn) {
 	err = msg.ReadMsgInto(visitorConn, &newVisitorConnRespMsg)
 	if err != nil {
 		xl.Warnf("get newVisitorConnRespMsg error: %v", err)
+		// TODO: Add tunnel callback support for STCP
+		// NotifyTunnelFailed(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, PhaseSTCPAuth, err.Error())
 		return
 	}
 	_ = visitorConn.SetReadDeadline(time.Time{})
 
 	if newVisitorConnRespMsg.Error != "" {
 		xl.Warnf("start new visitor connection error: %s", newVisitorConnRespMsg.Error)
+		// TODO: Add tunnel callback support for STCP
+		// NotifyTunnelFailed(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, PhaseSTCPRelay, newVisitorConnRespMsg.Error)
 		return
 	}
+
+	// TODO: Add tunnel callback support for STCP
+	// NotifyTunnelSuccess(sv.cfg.Name, VisitorTypeSTCP, sv.cfg.ServerName, localAddr, remoteAddr, nil)
 
 	var remote io.ReadWriteCloser
 	remote = visitorConn

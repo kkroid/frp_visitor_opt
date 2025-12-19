@@ -83,6 +83,10 @@ func (sv *XTCPVisitor) Run() (err error) {
 func (sv *XTCPVisitor) Close() {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
+
+	// Notify tunnel disconnected
+	NotifyTunnelDisconnected(sv.cfg.Name, VisitorTypeXTCP, ReasonUserClose)
+
 	sv.BaseVisitor.Close()
 	if sv.cancel != nil {
 		sv.cancel()
@@ -270,8 +274,11 @@ func (sv *XTCPVisitor) getTunnelConn(ctx context.Context) (net.Conn, error) {
 func (sv *XTCPVisitor) makeNatHole() {
 	xl := xlog.FromContextSafe(sv.ctx)
 	xl.Tracef("makeNatHole start")
+
+	// Step 0: PreCheck
 	if err := nathole.PreCheck(sv.ctx, sv.helper.MsgTransporter(), sv.cfg.ServerName, 5*time.Second); err != nil {
 		xl.Warnf("nathole precheck error: %v", err)
+		NotifyTunnelFailed(sv.cfg.Name, VisitorTypeXTCP, PhaseXTCPPrecheck+": "+err.Error())
 		return
 	}
 
@@ -283,9 +290,11 @@ func (sv *XTCPVisitor) makeNatHole() {
 		opts.DisableAssistedAddrs = true
 	}
 
+	// Step 1: Prepare
 	prepareResult, err := nathole.Prepare([]string{sv.clientCfg.NatHoleSTUNServer}, opts)
 	if err != nil {
 		xl.Warnf("nathole prepare error: %v", err)
+		NotifyTunnelFailed(sv.cfg.Name, VisitorTypeXTCP, PhaseXTCPPrepare+": "+err.Error())
 		return
 	}
 
@@ -307,11 +316,13 @@ func (sv *XTCPVisitor) makeNatHole() {
 		AssistedAddrs: prepareResult.AssistedAddrs,
 	}
 
+	// Step 2: ExchangeInfo
 	xl.Tracef("nathole exchange info start")
 	natHoleRespMsg, err := nathole.ExchangeInfo(sv.ctx, sv.helper.MsgTransporter(), transactionID, natHoleVisitorMsg, 5*time.Second)
 	if err != nil {
 		listenConn.Close()
 		xl.Warnf("nathole exchange info error: %v", err)
+		NotifyTunnelFailed(sv.cfg.Name, VisitorTypeXTCP, PhaseXTCPExchange+": "+err.Error())
 		return
 	}
 
@@ -319,20 +330,27 @@ func (sv *XTCPVisitor) makeNatHole() {
 		natHoleRespMsg.Sid, natHoleRespMsg.Protocol, natHoleRespMsg.CandidateAddrs,
 		natHoleRespMsg.AssistedAddrs, natHoleRespMsg.DetectBehavior)
 
+	// Step 3: MakeHole
 	newListenConn, raddr, err := nathole.MakeHole(sv.ctx, listenConn, natHoleRespMsg, []byte(sv.cfg.SecretKey))
 	if err != nil {
 		listenConn.Close()
 		xl.Warnf("make hole error: %v", err)
+		NotifyTunnelFailed(sv.cfg.Name, VisitorTypeXTCP, PhaseXTCPMakeHole+": "+err.Error())
 		return
 	}
 	listenConn = newListenConn
 	xl.Infof("establishing nat hole connection successful, sid [%s], remoteAddr [%s]", natHoleRespMsg.Sid, raddr)
 
+	// Step 4: Init session
 	if err := sv.session.Init(listenConn, raddr); err != nil {
 		listenConn.Close()
 		xl.Warnf("init tunnel session error: %v", err)
+		NotifyTunnelFailed(sv.cfg.Name, VisitorTypeXTCP, PhaseXTCPInit+": "+err.Error())
 		return
 	}
+
+	// Success! Notify tunnel established
+	NotifyTunnelSuccess(sv.cfg.Name, VisitorTypeXTCP, raddr.String())
 }
 
 type TunnelSession interface {

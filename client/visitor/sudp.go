@@ -95,8 +95,13 @@ func (sv *SUDPVisitor) dispatcher() {
 		visitorConn, err = sv.getNewVisitorConn()
 		if err != nil {
 			xl.Warnf("newVisitorConn to frps error: %v, try to reconnect", err)
+			// TODO: Add tunnel callback support for SUDP
+			// NotifyTunnelFailed(sv.cfg.Name, VisitorTypeSUDP, sv.cfg.ServerName, localAddr, PhaseSUDPConnect, err.Error())
 			continue
 		}
+
+		// TODO: Add tunnel callback support for SUDP (success)
+		// NotifyTunnelSuccess(sv.cfg.Name, VisitorTypeSUDP, sv.cfg.ServerName, localAddr, remoteAddr, nil)
 
 		// visitorConn always be closed when worker done.
 		sv.worker(visitorConn, firstPacket)
@@ -248,6 +253,9 @@ func (sv *SUDPVisitor) getNewVisitorConn() (net.Conn, error) {
 func (sv *SUDPVisitor) Close() {
 	sv.mu.Lock()
 	defer sv.mu.Unlock()
+
+	// TODO: Add tunnel callback support for SUDP
+	// NotifyTunnelDisconnected(sv.cfg.Name, VisitorTypeSUDP, sv.cfg.ServerName, localAddr, ReasonUserClose)
 
 	select {
 	case <-sv.checkCloseCh:

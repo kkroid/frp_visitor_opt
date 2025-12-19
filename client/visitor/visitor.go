@@ -27,6 +27,137 @@ import (
 	"github.com/fatedier/frp/pkg/vnet"
 )
 
+// ==================== Tunnel Event Types ====================
+const (
+	TunnelEventSuccess      = 1 // 隧道建立成功
+	TunnelEventFailed       = 2 // 隧道建立失败
+	TunnelEventDisconnected = 3 // 隧道断开
+)
+
+// ==================== Visitor Types ====================
+const (
+	VisitorTypeXTCP = "xtcp"
+	VisitorTypeSTCP = "stcp"
+	VisitorTypeSUDP = "sudp"
+)
+
+// ==================== Failure Phases (Common) ====================
+const (
+	PhaseUnknown       = "unknown"         // 未知阶段
+	PhaseConnectServer = "connect_server"  // 连接 frps 服务器失败
+	PhaseHandshake     = "handshake"       // 握手/认证失败
+	PhaseProxyNotFound = "proxy_not_found" // 目标 proxy 不存在
+)
+
+// ==================== XTCP Failure Phases ====================
+const (
+	PhaseXTCPPrecheck = "xtcp_precheck"  // PreCheck 失败 (proxy不存在等)
+	PhaseXTCPPrepare  = "xtcp_prepare"   // STUN 探测 NAT 类型失败
+	PhaseXTCPExchange = "xtcp_exchange"  // 交换 NAT 信息失败
+	PhaseXTCPMakeHole = "xtcp_make_hole" // NAT 打洞失败
+	PhaseXTCPInit     = "xtcp_init"      // 会话初始化失败
+)
+
+// ==================== STCP Failure Phases (Reserved) ====================
+const (
+	PhaseSTCPConnect = "stcp_connect" // 连接服务端失败
+	PhaseSTCPAuth    = "stcp_auth"    // 认证失败
+	PhaseSTCPRelay   = "stcp_relay"   // 中转建立失败
+)
+
+// ==================== SUDP Failure Phases (Reserved) ====================
+const (
+	PhaseSUDPBind    = "sudp_bind"    // UDP 端口绑定失败
+	PhaseSUDPConnect = "sudp_connect" // 连接服务端失败
+	PhaseSUDPRelay   = "sudp_relay"   // 中转建立失败
+)
+
+// ==================== Disconnect Reasons ====================
+const (
+	ReasonUserClose   = "user_close"   // 用户主动关闭
+	ReasonRemoteClose = "remote_close" // 远端关闭
+	ReasonTimeout     = "timeout"      // 超时
+	ReasonError       = "error"        // 错误断开
+)
+
+// TunnelEvent contains information about a tunnel event
+type TunnelEvent struct {
+	EventType   int    `json:"event_type"`   // 事件类型: 1=成功, 2=失败, 3=断开
+	VisitorName string `json:"visitor_name"` // Visitor 名称
+	VisitorType string `json:"visitor_type"` // Visitor 类型: xtcp/stcp/sudp
+	Message     string `json:"message"`      // 消息: 成功时为远程地址, 失败时为错误信息, 断开时为原因
+}
+
+// TunnelCallbackFunc is the callback function type for tunnel events
+type TunnelCallbackFunc func(event *TunnelEvent)
+
+var (
+	tunnelCallbackMu   sync.RWMutex
+	tunnelCallbackFunc TunnelCallbackFunc
+)
+
+// SetTunnelCallback sets the global tunnel callback function
+func SetTunnelCallback(cb TunnelCallbackFunc) {
+	tunnelCallbackMu.Lock()
+	defer tunnelCallbackMu.Unlock()
+	tunnelCallbackFunc = cb
+}
+
+// GetTunnelCallback returns the current tunnel callback function
+func GetTunnelCallback() TunnelCallbackFunc {
+	tunnelCallbackMu.RLock()
+	defer tunnelCallbackMu.RUnlock()
+	return tunnelCallbackFunc
+}
+
+// NotifyTunnelSuccess notifies a successful tunnel establishment
+// message: remote address or success info
+func NotifyTunnelSuccess(visitorName, visitorType, message string) {
+	cb := GetTunnelCallback()
+	if cb == nil {
+		return
+	}
+
+	cb(&TunnelEvent{
+		EventType:   TunnelEventSuccess,
+		VisitorName: visitorName,
+		VisitorType: visitorType,
+		Message:     message,
+	})
+}
+
+// NotifyTunnelFailed notifies a failed tunnel establishment
+// message: error message (format: "phase: error")
+func NotifyTunnelFailed(visitorName, visitorType, message string) {
+	cb := GetTunnelCallback()
+	if cb == nil {
+		return
+	}
+
+	cb(&TunnelEvent{
+		EventType:   TunnelEventFailed,
+		VisitorName: visitorName,
+		VisitorType: visitorType,
+		Message:     message,
+	})
+}
+
+// NotifyTunnelDisconnected notifies a tunnel disconnection
+// message: disconnect reason
+func NotifyTunnelDisconnected(visitorName, visitorType, message string) {
+	cb := GetTunnelCallback()
+	if cb == nil {
+		return
+	}
+
+	cb(&TunnelEvent{
+		EventType:   TunnelEventDisconnected,
+		VisitorName: visitorName,
+		VisitorType: visitorType,
+		Message:     message,
+	})
+}
+
 // Helper wraps some functions for visitor to use.
 type Helper interface {
 	// ConnectServer directly connects to the frp server.
